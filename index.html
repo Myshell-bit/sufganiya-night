@@ -884,6 +884,8 @@ async function poll(){
     ITEMS.forEach((it,k)=>{const m=head.map((h,i)=>h&&h.startsWith(norm(it.name).slice(0,6))?i:-1).filter(i=>i>=0).reverse();col[it.id]=m.length?m:[rest[k]]});
     const next=new Map();
     lastTotal=rows.length-1;
+    /* rows were deleted from the sheet after a reset: the saved skip no longer fits, so start counting from the top */
+    if(skip>lastTotal){skip=0;try{localStorage.setItem("sufg-skip","0")}catch(e){}}
     $("unreset").hidden=!skip;
     const names=new Map();
     rows.slice(1+Math.min(skip,rows.length-1)).forEach((r,n)=>{const v={};for(const id in col){const hit=col[id].find(i=>String(r[i]??"").trim()!=="");if(hit!==undefined)v[id]=r[hit]}const c=clean(v);if(Object.keys(c).length){next.set("r"+n,c);if(nameCol>=0&&r[nameCol])names.set("r"+n,r[nameCol].slice(0,30))}});
@@ -893,7 +895,7 @@ async function poll(){
     lowReads=0;
     const grew=next.size>votes.size&&!firstSnap;
     votes=next;voteNames=names;firstSnap=false;
-    $("sStatus").textContent="Live · fair score: skips don't count, and a few votes can't outrank many";
+    $("sStatus").textContent=`Live · ${lastTotal} response${lastTotal===1?"":"s"} in the sheet${skip?` (${skip} before the reset)`:""} · checked ${new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})}`;
     if(location.hash==="#screen"){renderStage();if(grew)toast("A new vote just landed!")}
   }catch(e){$("sStatus").textContent="Can't reach the Google Sheet right now. Retrying…"}
 }

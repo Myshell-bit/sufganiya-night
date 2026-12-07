@@ -880,12 +880,13 @@ async function poll(){
     const head=rows[0].map(norm),col={};
     const raw0=rows[0].map(h=>String(h).trim().toLowerCase()),nameCol=raw0.findIndex(h=>/(^|\s)name\b|^שם|\sשם/.test(h));
     const rest=raw0.map((h,i)=>i).filter(i=>i>0&&i!==nameCol);
-    ITEMS.forEach((it,k)=>{const i=head.findIndex(h=>h&&h.startsWith(norm(it.name).slice(0,6)));col[it.id]=i>=0?i:rest[k]});
+    /* a title can appear twice (a question deleted and re-added): read every matching column, newest first */
+    ITEMS.forEach((it,k)=>{const m=head.map((h,i)=>h&&h.startsWith(norm(it.name).slice(0,6))?i:-1).filter(i=>i>=0).reverse();col[it.id]=m.length?m:[rest[k]]});
     const next=new Map();
     lastTotal=rows.length-1;
     $("unreset").hidden=!skip;
     const names=new Map();
-    rows.slice(1+Math.min(skip,rows.length-1)).forEach((r,n)=>{const v={};for(const id in col)v[id]=r[col[id]];const c=clean(v);if(Object.keys(c).length){next.set("r"+n,c);if(nameCol>=0&&r[nameCol])names.set("r"+n,r[nameCol].slice(0,30))}});
+    rows.slice(1+Math.min(skip,rows.length-1)).forEach((r,n)=>{const v={};for(const id in col){const hit=col[id].find(i=>String(r[i]??"").trim()!=="");if(hit!==undefined)v[id]=r[hit]}const c=clean(v);if(Object.keys(c).length){next.set("r"+n,c);if(nameCol>=0&&r[nameCol])names.set("r"+n,r[nameCol].slice(0,30))}});
     /* Google's published CSV sometimes serves a stale or empty copy. Never drop on one bad read:
        accept fewer votes only after 4 reads in a row agree (~20 s), e.g. after rows were deleted to reset. */
     if(!firstSnap&&next.size<votes.size){lowReads++;if(lowReads<4)return}

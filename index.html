@@ -261,8 +261,6 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
       <button class="ghost" id="toVote">Voting view</button>
       <button class="cta" id="statsBtn" hidden>Fun stats ✨</button>
       <button class="ghost" id="toLobby" hidden>Back to lobby</button>
-      <button class="ghost" id="reset">Reset votes</button>
-      <button class="ghost" id="unreset" hidden>Show earlier votes</button>
       
       <button class="cta" id="reveal">Grand reveal ✨</button>
     </span>
@@ -863,13 +861,10 @@ function parseCSV(t){const rows=[];let row=[],f="",q=false;for(let i=0;i<t.lengt
   if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
   else if(c=='"')q=true;else if(c==","){row.push(f);f=""}else if(c=="\n"){row.push(f);rows.push(row);row=[];f=""}else if(c!="\r")f+=c}
   if(f||row.length){row.push(f);rows.push(row)}return rows}
-let voteNames=new Map(),lowReads=0,lastTotal=0,skip=0;
-try{skip=+localStorage.getItem("sufg-skip")||0}catch(e){}
+let voteNames=new Map(),maxTotal=0,lowTotal=0,lowReads=0,lastTotal=0,skip=0;
+/* no reset button: to start fresh, delete the response rows in the Google Sheet */
+try{localStorage.removeItem("sufg-skip")}catch(e){}
 const setSkip=v=>{skip=v;try{localStorage.setItem("sufg-skip",String(v))}catch(e){};votes=new Map();firstSnap=true;lowReads=0;renderStage();poll()};
-$("reset").onclick=()=>{$("confirm").hidden=false};
-$("cNo").onclick=()=>{$("confirm").hidden=true};
-$("cYes").onclick=()=>{$("confirm").hidden=true;phase="lobby";step2=0;setSkip(lastTotal)};
-$("unreset").onclick=()=>setSkip(0);
 const norm=x=>String(x).toLowerCase().replace(/[^a-z]/g,"");
 async function poll(){
   if(!CSV_URL){$("sStatus").textContent="Setup needed: add the Google Sheet link.";return}
@@ -883,16 +878,16 @@ async function poll(){
     /* a title can appear twice (a question deleted and re-added): read every matching column, newest first */
     ITEMS.forEach((it,k)=>{const m=head.map((h,i)=>h&&h.startsWith(norm(it.name).slice(0,6))?i:-1).filter(i=>i>=0).reverse();col[it.id]=m.length?m:[rest[k]]});
     const next=new Map();
-    lastTotal=rows.length-1;
-    /* rows were deleted from the sheet after a reset: the saved skip no longer fits, so start counting from the top */
+    /* Google sometimes serves an older copy of the sheet. A copy with fewer rows than we've already seen is
+       ignored, unless 4 reads in a row agree (~20 s), which means rows really were deleted. */
+    const total=rows.length-1;
+    if(total<maxTotal){if(++lowTotal<4)return;}
+    lowTotal=0;maxTotal=total;lastTotal=total;
     if(skip>lastTotal){skip=0;try{localStorage.setItem("sufg-skip","0")}catch(e){}}
-    $("unreset").hidden=!skip;
     const names=new Map();
     rows.slice(1+Math.min(skip,rows.length-1)).forEach((r,n)=>{const v={};for(const id in col){const hit=col[id].find(i=>String(r[i]??"").trim()!=="");if(hit!==undefined)v[id]=r[hit]}const c=clean(v);if(Object.keys(c).length){next.set("r"+n,c);if(nameCol>=0&&r[nameCol])names.set("r"+n,r[nameCol].slice(0,30))}});
     /* Google's published CSV sometimes serves a stale or empty copy. Never drop on one bad read:
        accept fewer votes only after 4 reads in a row agree (~20 s), e.g. after rows were deleted to reset. */
-    if(!firstSnap&&next.size<votes.size){lowReads++;if(lowReads<4)return}
-    lowReads=0;
     const grew=next.size>votes.size&&!firstSnap;
     votes=next;voteNames=names;firstSnap=false;
     $("sStatus").textContent=`Live · ${lastTotal} response${lastTotal===1?"":"s"} in the sheet${skip?` (${skip} before the reset)`:""} · checked ${new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})}`;

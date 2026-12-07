@@ -482,10 +482,13 @@ function vIntro(){
   P.innerHTML=`<div class="screenwrap"><img class="mascot" src="mascot.jpg" alt="A cool sufganiya in sunglasses lounging on a blue plate">
   <h1 class="title">Stay Sweet This Hanukkah</h1><div class="kicker">RATE THE SUFGANIYOT</div>
   <p class="lede">Light 1 to 8 candles, one for each night of Hanukkah, for every sufganiya you taste, and skip the ones you didn't. The results go live on the big screen.</p>
-  ${NAME_ENTRY?`<label class="nm-in"><span>Your name <small>(optional, for the fun stats!)</small></span><input id="myName" maxlength="30" autocomplete="given-name" placeholder="e.g. Noa"></label>`:""}
+  ${NAME_ENTRY?`<label class="nm-in"><span>Your name <small>(for the fun stats!)</small></span><input id="myName" maxlength="30" autocomplete="given-name" placeholder="e.g. Noa" required></label>`:""}
   <div><button class="cta" id="go">${Object.keys(mine).length?"Continue tasting":"Let's taste"}</button></div></div>`;
-  if(NAME_ENTRY){const n=$("myName");try{n.value=localStorage.getItem("sufg-name")||""}catch(e){}n.oninput=()=>{try{localStorage.setItem("sufg-name",n.value.trim())}catch(e){}}}
-  $("go").onclick=()=>{step=0;render()};
+  if(NAME_ENTRY){const n=$("myName"),go=$("go"),ok=()=>{go.disabled=!n.value.trim()};
+    try{n.value=localStorage.getItem("sufg-name")||""}catch(e){}ok();
+    n.oninput=()=>{try{localStorage.setItem("sufg-name",n.value.trim())}catch(e){}ok()};
+    n.onkeydown=e=>{if(e.key==="Enter"&&n.value.trim()){step=0;render()}}}
+  $("go").onclick=()=>{if(NAME_ENTRY&&!$("myName").value.trim()){$("myName").focus();return}step=0;render()};
 }
 function vStep(){
   const it=ITEMS[step],r=mine[it.id]||0;
@@ -526,7 +529,9 @@ async function send(){
   const r={...mine};let ok=false;
   if(FORM_ACTION){
     const body=new URLSearchParams();for(const k in r)if(ENTRY[k])body.append(ENTRY[k],String(r[k]));
-    let nm="";try{nm=(localStorage.getItem("sufg-name")||"").trim().slice(0,30)}catch(e){}if(NAME_ENTRY&&nm)body.append(NAME_ENTRY,nm);
+    let nm="";try{nm=(localStorage.getItem("sufg-name")||"").trim().slice(0,30)}catch(e){}
+    if(NAME_ENTRY&&!nm){sending=false;step=-1;render();return}
+    if(NAME_ENTRY)body.append(NAME_ENTRY,nm);
     try{await fetch(FORM_ACTION,{method:"POST",mode:"no-cors",body});ok=true}catch(e){}
   }
   sending=false;

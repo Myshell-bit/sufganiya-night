@@ -299,6 +299,8 @@ const VOTE_URL="https://myshell-bit.github.io/sufganiya-night/";
 const FORM_ACTION="https://docs.google.com/forms/d/e/1FAIpQLSfJ6E0G447ci9xU6_kJldJnbhInfXAKPP1DtVpSUmDR91k6MQ/formResponse";   /* https://docs.google.com/forms/d/e/<FORM_ID>/formResponse */
 const ENTRY={classic:"entry.280485326",plain:"entry.1214283120",dulce:"entry.1284375292",sfenj:"",eshel:"",tira:"entry.561765429",mango:"entry.1680631452",pist:"entry.1908150076",pav:"entry.1756565395",onion:"entry.1649684913",tom:"entry.143714153",feta:"entry.1851281991"};  /* entry.123456 ids from the pre-filled link */
 const NAME_ENTRY="entry.1545997299";    /* entry id of the optional "Name" question */
+const SHEET_ID="19REC9SWiwFxfGmvq9z_zh4vSFkEjfw_pRHNIvHP0tow";      /* the sheet's own id, when it is shared "anyone with the link can view": gives instant updates */
+const SHEET_GID="662577819";
 const CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vSvM4CVlDkPTu3jGqP4Glr5OVXnli7EdySrd_Zdf5T32G8txmSYEDRa2XgIJMX2xlj-nnuJhSGbvKYX/pub?gid=662577819&single=true&output=csv";       /* File > Share > Publish to web > CSV link of the responses sheet */
 /* ================================================================= */
 const PAY_URL="https://links.payboxapp.com/AKwvhI9dk8b";            /* paste the payment link here */
@@ -861,7 +863,7 @@ function parseCSV(t){const rows=[];let row=[],f="",q=false;for(let i=0;i<t.lengt
   if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
   else if(c=='"')q=true;else if(c==","){row.push(f);f=""}else if(c=="\n"){row.push(f);rows.push(row);row=[];f=""}else if(c!="\r")f+=c}
   if(f||row.length){row.push(f);rows.push(row)}return rows}
-let voteNames=new Map(),maxTotal=0,lowTotal=0,lowReads=0,lastTotal=0,skip=0;
+let feed="copy",voteNames=new Map(),maxTotal=0,lowTotal=0,lowReads=0,lastTotal=0,skip=0;
 /* no reset button: to start fresh, delete the response rows in the Google Sheet */
 try{localStorage.removeItem("sufg-skip")}catch(e){}
 const setSkip=v=>{skip=v;try{localStorage.setItem("sufg-skip",String(v))}catch(e){};votes=new Map();firstSnap=true;lowReads=0;renderStage();poll()};
@@ -869,9 +871,13 @@ const norm=x=>String(x).toLowerCase().replace(/[^a-z]/g,"");
 async function poll(){
   if(!CSV_URL){$("sStatus").textContent="Setup needed: add the Google Sheet link.";return}
   try{
-    const res=await fetch(CSV_URL+(CSV_URL.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});
-    if(!res.ok)throw 0;
-    const rows=parseCSV(await res.text());if(!rows.length)throw 0;
+    let txt=null;feed="copy";
+    if(SHEET_ID){ /* instant: read the shared sheet directly */
+      try{const r=await fetch(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(SHEET_ID)}/gviz/tq?tqx=out:csv&headers=1&gid=${SHEET_GID}&t=${Date.now()}`,{cache:"no-store"});
+        if(r.ok){const t=await r.text();if(t&&!/^\s*</.test(t)){txt=t;feed="instant"}}}catch(e){}
+    }
+    if(txt===null){const res=await fetch(CSV_URL+(CSV_URL.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});if(!res.ok)throw 0;txt=await res.text()}
+    const rows=parseCSV(txt);if(!rows.length)throw 0;
     const head=rows[0].map(norm),col={};
     const raw0=rows[0].map(h=>String(h).trim().toLowerCase()),nameCol=raw0.findIndex(h=>/(^|\s)name\b|^שם|\sשם/.test(h));
     const rest=raw0.map((h,i)=>i).filter(i=>i>0&&i!==nameCol);
@@ -890,12 +896,12 @@ async function poll(){
        accept fewer votes only after 4 reads in a row agree (~20 s), e.g. after rows were deleted to reset. */
     const grew=next.size>votes.size&&!firstSnap;
     votes=next;voteNames=names;firstSnap=false;
-    $("sStatus").textContent=`Live · ${lastTotal} response${lastTotal===1?"":"s"} in the sheet${skip?` (${skip} before the reset)`:""} · checked ${new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})}`;
+    $("sStatus").textContent=`${feed==="instant"?"Live ⚡":"Live (Google's copy, can lag a few minutes)"} · ${lastTotal} response${lastTotal===1?"":"s"} · checked ${new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})}`;
     if(location.hash==="#screen"){renderStage();if(grew)toast("A new vote just landed!")}
   }catch(e){$("sStatus").textContent="Can't reach the Google Sheet right now. Retrying…"}
 }
 poll();
-setInterval(()=>{if(location.hash==="#screen")poll()},5000);
+setInterval(()=>{if(location.hash==="#screen")poll()},3000);
 addEventListener("hashchange",()=>{if(location.hash==="#screen")poll()});
 /* ---------- Spotify "now playing" (lobby only) ---------- */
 const SP_ID="e709677e767441f19fcac72c370842ab";

@@ -218,6 +218,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}
 .np.paused .eq i,.np.idle .eq i{animation:none;height:3px}
 @keyframes eq{0%,100%{height:3px}50%{height:12px}}
+body.nocursor,body.nocursor *{cursor:none!important}
 .modal{position:fixed;inset:0;z-index:10;background:#000a;display:grid;place-items:center;padding:16px}
 .modal>div{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;max-width:360px;text-align:center}
 .modal .r{display:flex;gap:10px;justify-content:center;margin-top:16px}
@@ -256,7 +257,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     <div id="rest" class="rest"></div>
   </div>
   <div class="sfoot">
-    <span id="sStatus">Connecting…</span>
+    <span><span id="sStatus">Connecting…</span> <span id="awake" hidden>· 💡 screen stays on</span></span>
     <span style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="ghost" id="snd">Sound: on</button>
       <button class="ghost" id="fs">Full screen</button>
@@ -826,6 +827,20 @@ function renderStats(){
 }
 let factT=0;
 function showStats(on){const el=$("stats");el.hidden=!on;document.documentElement.style.overflow=on?"hidden":"";if(on){renderStats();confetti(40)}}
+/* ---------- presentation mode: keep the screen awake, hide an idle mouse pointer ---------- */
+let wakeLock=null;
+async function keepAwake(){
+  if(location.hash!=="#screen"||document.visibilityState!=="visible"||wakeLock||!("wakeLock" in navigator))return;
+  try{wakeLock=await navigator.wakeLock.request("screen");wakeLock.addEventListener("release",()=>{wakeLock=null});awakeLabel()}catch(e){}
+}
+function awakeLabel(){const el=$("awake");if(el)el.hidden=!wakeLock}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")keepAwake()});
+addEventListener("hashchange",()=>{if(location.hash==="#screen")keepAwake();else if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;awakeLabel()}});
+addEventListener("pointerdown",keepAwake);
+keepAwake();
+let idleT=0;
+addEventListener("mousemove",()=>{document.body.classList.remove("nocursor");clearTimeout(idleT);
+  if(location.hash==="#screen")idleT=setTimeout(()=>document.body.classList.add("nocursor"),2500)});
 function renderPay(){
   const c=$("payCard");
   if(PAY_URL&&/^https:\/\//.test(PAY_URL)){c.className="qrcard pay";c.innerHTML=`<h3>${esc(PAY_LABEL)}</h3><div class="qrbox">${qrSvg(PAY_URL)}</div><div class="u"><span><b>Donations for the starving students of Malal 9.</b><br>Sufganiyot don't pay for themselves 🍩</span></div>`}

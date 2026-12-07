@@ -290,7 +290,8 @@ const ITEMS=[
   {id:"onion",name:"Onion Jam & Parmesan",he:"ריבת בצל ופרמזן",kind:"Savory"},
   {id:"tom",name:"Tomato & Chili Honey",he:"עגבניות ודבש צ'ילי",kind:"Savory"},
   {id:"feta",name:"Feta & Nigella",he:"פטה וקצח",kind:"Savory"},
-  {id:"classic",name:"Classic Jam",he:"ריבה קלאסית",kind:"Sweet",tag:"The classics"},
+  {id:"classic",name:"Classic Jam",he:"ריבה · אפויה",kind:"Sweet",tag:"The classics",baked:true},
+  {id:"plain",name:"Plain",he:"סופגנייה ריקה",kind:"Sweet",tag:"The classics"},
   {id:"dulce",name:"Dulce de Leche",he:"ריבת חלב",kind:"Sweet",tag:"The classics"},
   {id:"sfenj",name:"Sfenj",he:"ספינג'",kind:"Sweet",tag:"The classics"},
   {id:"eshel",name:"Eshel Sufganiyot",he:"סופגניות אשל",kind:"Sweet",tag:"The classics"}
@@ -298,7 +299,7 @@ const ITEMS=[
 /* ===== SETUP: paste your Google Form + Sheet details here ===== */
 const VOTE_URL="https://myshell-bit.github.io/sufganiya-night/";
 const FORM_ACTION="https://docs.google.com/forms/d/e/1FAIpQLSfJ6E0G447ci9xU6_kJldJnbhInfXAKPP1DtVpSUmDR91k6MQ/formResponse";   /* https://docs.google.com/forms/d/e/<FORM_ID>/formResponse */
-const ENTRY={classic:"",dulce:"",sfenj:"",eshel:"",tira:"entry.561765429",mango:"entry.1680631452",pist:"entry.1908150076",pav:"entry.1756565395",onion:"entry.1649684913",tom:"entry.143714153",feta:"entry.1851281991"};  /* entry.123456 ids from the pre-filled link */
+const ENTRY={classic:"",plain:"",dulce:"",sfenj:"",eshel:"",tira:"entry.561765429",mango:"entry.1680631452",pist:"entry.1908150076",pav:"entry.1756565395",onion:"entry.1649684913",tom:"entry.143714153",feta:"entry.1851281991"};  /* entry.123456 ids from the pre-filled link */
 const NAME_ENTRY="entry.1545997299";    /* entry id of the optional "Name" question */
 const CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vSvM4CVlDkPTu3jGqP4Glr5OVXnli7EdySrd_Zdf5T32G8txmSYEDRa2XgIJMX2xlj-nnuJhSGbvKYX/pub?gid=662577819&single=true&output=csv";       /* File > Share > Publish to web > CSV link of the responses sheet */
 /* ================================================================= */
@@ -368,6 +369,9 @@ function rng(seed){let h=2166136261;for(const c of seed)h=Math.imul(h^c.charCode
 function scatter(seed,n,x0,x1,y0,y1,fn){const r=rng(seed);let o="";for(let i=0;i<n;i++){const x=x0+r()*(x1-x0),y=y0+r()*(y1-y0),a=Math.round(r()*180),k=r();o+=fn(x.toFixed(1),y.toFixed(1),a,k)}return o}
 const GL={tira:["#ffffff","#f3eee8","#d8cfc6"],mango:["#fdeaa4","#f3cf5c","#d6a42e"],pist:["#c3d27a","#9cb04c","#6f852c"],pav:["#ffffff","#f9eef1","#e3cdd4"]};
 const inDome=(x,y)=>((x-100)/74)**2+((y-114)/70)**2<1;
+/* just the powdered-sugar coat */
+const sugarCoat=seed=>scatter(seed,260,26,174,42,124,(x,y,a,k)=>inDome(+x,+y)&&+y<120-k*18?`<circle cx="${x}" cy="${y}" r="${(.7+k*1.7).toFixed(1)}" fill="#fff" opacity="${(.55+k*.45).toFixed(2)}"/>`:"")
+    +`<path d="M30 112c18-34 52-60 70-62s60 22 70 62c-20-6-38-18-70-18s-52 12-70 18z" fill="#fff" opacity=".3"/>`;
 /* powdered-sugar sufganiya with a filling dollop on top and a drip from the side */
 const filled=(seed,c,hl,hl2,sh)=>scatter(seed,230,26,174,42,124,(x,y,a,k)=>inDome(+x,+y)&&+y<118-k*20?`<circle cx="${x}" cy="${y}" r="${(.7+k*1.6).toFixed(1)}" fill="#fff" opacity="${(.55+k*.45).toFixed(2)}"/>`:"")
     +`<path d="M30 112c18-34 52-60 70-62s60 22 70 62c-20-6-38-18-70-18s-52 12-70 18z" fill="#fff" opacity=".28"/>
@@ -376,6 +380,7 @@ const filled=(seed,c,hl,hl2,sh)=>scatter(seed,230,26,174,42,124,(x,y,a,k)=>inDom
     <path d="M89 40c3-6 8-8 13-7" stroke="${hl}" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="111" cy="41" r="2" fill="${hl2}"/>
     <path d="M52 120c7-4 15-4 18 2 1 5-3 7-4 13-1 6-7 6-7 0 0-6-4-9-7-15z" fill="${c}"/><path d="M57 121c3-1 6-1 8 1" stroke="${hl}" stroke-width="2" fill="none"/>`;
 const TOP={
+  plain:()=>sugarCoat("p"),
   classic:()=>filled("c","#c8102e","#ff6b7f","#ff8a99","#5a0010"),
   dulce:()=>filled("d","#b8681f","#e8a65a","#f3c487","#4a2208"),
   tira:()=>scatter("t",70,46,154,48,100,(x,y,a,k)=>`<circle cx="${x}" cy="${y}" r="${(.6+k*1.1).toFixed(1)}" fill="#5a2e18" opacity="${(.25+k*.4).toFixed(2)}"/>`)
@@ -440,7 +445,7 @@ const SHAPES={
 };
 const SC={mango:[1.3,56],onion:[1.3,60],tom:[1.3,60],feta:[1.25,64]};
 function donut(it,o={}){
-  const u=it.id+(o.k||"")+Math.random().toString(36).slice(2,6),bri=it.kind==="Savory",g=GL[it.id];
+  const u=it.id+(o.k||"")+Math.random().toString(36).slice(2,6),bri=it.kind==="Savory"||!!it.baked,g=GL[it.id];
   const body=bri?["#f6bd68","#d9862e","#a4531a","#6a300c"]:["#fbd394","#eaa24c","#c4702a","#8c4716"];
   const glaze=g?`<path transform="translate(0 4)" d="M32 96C30 62 60 42 100 42s70 20 68 54c-4 5-9 3-12 9-2 9-11 10-13 1-2-6-8-6-12 0-4 8-12 8-15-1-2-6-8-7-13-1-5 12-15 12-17 1-2-6-8-7-12-2-4 6-12 5-14-2-2-4-6-6-8-5z" fill="#000" opacity=".16"/>
     <path d="M32 96C30 62 60 42 100 42s70 20 68 54c-4 5-9 3-12 9-2 9-11 10-13 1-2-6-8-6-12 0-4 8-12 8-15-1-2-6-8-7-13-1-5 12-15 12-17 1-2-6-8-7-12-2-4 6-12 5-14-2-2-4-6-6-8-5z" fill="url(#g${u})"/>
